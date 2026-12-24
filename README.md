@@ -1,15 +1,15 @@
 # YouTube Playlist Manager
 
-A lightweight, **privacy-first local Web GUI + CLI toolkit** to clean up, audit, rename, and deduplicate your YouTube playlists using the **YouTube Data API v3**.
+A lightweight, **privacy-first desktop GUI (Flet) + local Web GUI + CLI toolkit** to clean up, audit, rename, and deduplicate your YouTube playlists using the **YouTube Data API v3**.
 
-No Tkinter, no heavy frontend build step, and no cloud backend — runs completely on `127.0.0.1` with only `google-api-python-client` and `google-auth-oauthlib`.
+No Tkinter, no cloud backend, and zero data leaves your machine — runs natively as a **Flet desktop app** (`app.py`) or as a zero-dependency **local web GUI** (`gui.py`).
 
 ---
 
 ## Features
 
-- **Local Dark Web GUI (`gui.py`)**
-  - **All Playlists:** Search, sort (title, video count, date), inline **Rename**, and single or bulk **Delete** with confirmation modals.
+- **Native Desktop GUI (`app.py`, powered by Flet)** & **Local Web GUI (`gui.py`)**
+  - **All Playlists:** Search, sort (title, video count, date), inline **Rename**, and single or bulk **Delete** with confirmation dialogs.
   - **Duplicates:** Group playlists by normalized title (`title.strip().lower()`), choose keep strategy (`Most videos`, `Oldest`, or `Newest`), uncheck any copy you want to preserve, and delete the rest.
   - **Dead Videos:** Scan every playlist for `[Deleted video]` and `[Private video]` placeholders and purge selected items.
   - **Tiny & Naming Review:** Spot empty/tiny playlists (configurable threshold) and placeholder or inconsistent titles (punctuation-only, `My playlist #N`, duplicate names, ALL CAPS / all lowercase).
@@ -43,18 +43,20 @@ pip install -r requirements.txt
    - Select **Desktop app**, create it, and click **Download JSON**.
 5. Save the file as `credentials.json` in the project root (next to `gui.py`).
 
-### 3. Launch the Web GUI
+### 3. Launch the GUI
 
+**Option A — Flet Desktop App (recommended):**
+```bash
+python3 app.py
+```
+
+**Option B — Local Web GUI (zero frontend dependencies):**
 ```bash
 python3 gui.py
 ```
+Your browser will open at `http://127.0.0.1:8765`. Options: `--port <port>`, `--no-open`, `--credentials <path>`, `--token <path>`, `--report <path>`.
 
-Your browser will open at `http://127.0.0.1:8765`. On first run, a Google OAuth tab lets you authorize your account and caches the token locally in `token.json` (`0600` permissions on POSIX).
-
-Options:
-- `--port <port>` (default: `8765`)
-- `--no-open` (do not auto-open the browser)
-- `--credentials <path>` / `--token <path>` / `--report <path>`
+On first run, a Google OAuth tab lets you authorize your account and caches the token locally in `token.json` (`0600` permissions on POSIX).
 
 ---
 
