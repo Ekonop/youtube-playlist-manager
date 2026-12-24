@@ -13,7 +13,9 @@ from __future__ import annotations
 from collections import Counter
 from dataclasses import asdict
 import json
+import os
 from pathlib import Path
+import shutil
 import threading
 import webbrowser
 
@@ -38,6 +40,51 @@ ACCENT = "#ef4444"
 OK = "#22c55e"
 WARN = "#f59e0b"
 INFO = "#3b82f6"
+
+CONSOLE_URLS = {
+    "enable_api": "https://console.cloud.google.com/apis/library/youtube.googleapis.com",
+    "audience": "https://console.cloud.google.com/auth/audience",
+    "credentials": "https://console.cloud.google.com/apis/credentials",
+}
+
+
+def find_latest_client_secret() -> Path | None:
+    """Find the newest Google OAuth client secret JSON in ~/Downloads."""
+    downloads = Path.home() / "Downloads"
+    if not downloads.is_dir():
+        return None
+    candidates = [
+        p
+        for p in (*downloads.glob("client_secret*.json"), downloads / "credentials.json")
+        if p.is_file()
+    ]
+    candidates.sort(key=lambda p: p.stat().st_mtime, reverse=True)
+    for path in candidates:
+        if is_valid_oauth_json(path):
+            return path
+    return None
+
+
+def is_valid_oauth_json(path: Path) -> bool:
+    """Check whether a JSON file looks like a Google OAuth 2.0 client secrets file."""
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return False
+    return isinstance(data, dict) and ("installed" in data or "web" in data)
+
+
+def import_credentials_file(src: Path, dest: Path = CREDENTIALS_PATH) -> None:
+    """Validate and copy an OAuth client JSON to credentials.json with 0600 permissions."""
+    if not src.is_file():
+        raise FileNotFoundError(f"File not found: {src}")
+    if not is_valid_oauth_json(src):
+        raise ValueError("Selected file is not a valid Google OAuth 2.0 client JSON.")
+    shutil.copy2(src, dest)
+    try:
+        os.chmod(dest, 0o600)
+    except OSError:
+        pass
 
 
 def main(page: ft.Page) -> None:
@@ -1036,31 +1083,198 @@ def main(page: ft.Page) -> None:
         ),
     )
 
-    page.add(
-        ft.Column(
-            [
-                header,
-                progress_bar,
-                ft.Container(
-                    expand=True,
-                    padding=ft.Padding.symmetric(horizontal=20, vertical=14),
-                    content=ft.Column(
-                        [
-                            ft.Row([c_total, c_dup, c_dead, c_tiny, c_naming], spacing=10),
-                            tabs,
-                        ],
-                        spacing=14,
+    def mount_main_ui() -> None:
+        page.controls.clear()
+        page.add(
+            ft.Column(
+                [
+                    header,
+                    progress_bar,
+                    ft.Container(
                         expand=True,
+                        padding=ft.Padding.symmetric(horizontal=20, vertical=14),
+                        content=ft.Column(
+                            [
+                                ft.Row([c_total, c_dup, c_dead, c_tiny, c_naming], spacing=10),
+                                tabs,
+                            ],
+                            spacing=14,
+                            expand=True,
+                        ),
                     ),
-                ),
-            ],
-            spacing=0,
+                ],
+                spacing=0,
+                expand=True,
+            )
+        )
+        page.update()
+        _load_cached_report()
+        run_bg(_do_refresh)
+
+    def mount_setup_wizard() -> None:
+        path_field = ft.TextField(
+            label="Or paste full path to downloaded JSON",
+            hint_text="/home/user/Downloads/client_secret_....json",
+            border_color=BORDER,
+            focused_border_color=INFO,
+            dense=True,
             expand=True,
         )
-    )
+        wizard_status = ft.Text("", size=12, color=MUTED)
 
-    _load_cached_report()
-    run_bg(_do_refresh)
+        def finish_import(src: Path) -> None:
+            try:
+                import_credentials_file(src, CREDENTIALS_PATH)
+                notify(f"Imported credentials from {src.name}!", OK)
+                mount_main_ui()
+            except Exception as exc:
+                wizard_status.value = str(exc)
+                wizard_status.color = ACCENT
+                page.update()
+
+        def on_auto_import(_):
+            found = find_latest_client_secret()
+            if not found:
+                wizard_status.value = (
+                    "No client_secret*.json found in ~/Downloads. "
+                    "Complete Step 3 first, then try again."
+                )
+                wizard_status.color = WARN
+                page.update()
+                return
+            finish_import(found)
+
+        def on_manual_import(_):
+            raw = (path_field.value or "").strip()
+            if not raw:
+                return
+            finish_import(Path(raw).expanduser())
+
+        def step_row(num: str, title: str, desc: str, btn_label: str, url: str) -> ft.Container:
+            return ft.Container(
+                bgcolor=SURFACE_2,
+                border=ft.Border.all(1, BORDER),
+                border_radius=10,
+                padding=ft.Padding.symmetric(horizontal=16, vertical=12),
+                content=ft.Row(
+                    [
+                        ft.Container(
+                            ft.Text(num, size=13, weight=ft.FontWeight.BOLD, color=TEXT),
+                            width=28,
+                            height=28,
+                            border_radius=999,
+                            bgcolor=INFO,
+                            alignment=ft.Alignment(0, 0),
+                        ),
+                        ft.Column(
+                            [
+                                ft.Text(title, size=13, weight=ft.FontWeight.W_600, color=TEXT),
+                                ft.Text(desc, size=12, color=MUTED),
+                            ],
+                            spacing=2,
+                            expand=True,
+                        ),
+                        ft.Button(btn_label, on_click=lambda _, u=url: webbrowser.open(u)),
+                    ],
+                    vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                    spacing=12,
+                ),
+            )
+
+        page.controls.clear()
+        page.add(
+            ft.Column(
+                [
+                    header,
+                    ft.Container(
+                        expand=True,
+                        alignment=ft.Alignment(0, 0),
+                        padding=24,
+                        content=ft.Container(
+                            width=680,
+                            bgcolor=SURFACE,
+                            border=ft.Border.all(1, BORDER),
+                            border_radius=14,
+                            padding=28,
+                            content=ft.Column(
+                                [
+                                    ft.Text(
+                                        "One-Time Google OAuth Setup",
+                                        size=20,
+                                        weight=ft.FontWeight.BOLD,
+                                    ),
+                                    ft.Text(
+                                        "credentials.json was not found. Complete these 3 quick steps "
+                                        "in Google Cloud Console, then click Auto-Import from Downloads.",
+                                        size=13,
+                                        color=MUTED,
+                                    ),
+                                    step_row(
+                                        "1",
+                                        "Enable YouTube Data API v3",
+                                        "Create or select a project, then click Enable.",
+                                        "Open Library",
+                                        CONSOLE_URLS["enable_api"],
+                                    ),
+                                    step_row(
+                                        "2",
+                                        "Add yourself as a Test User",
+                                        "Choose External consent screen, then add your Gmail under Test users.",
+                                        "Open Audience",
+                                        CONSOLE_URLS["audience"],
+                                    ),
+                                    step_row(
+                                        "3",
+                                        "Download Desktop OAuth JSON",
+                                        "Create Credentials → OAuth client ID → Desktop app → Download JSON.",
+                                        "Open Credentials",
+                                        CONSOLE_URLS["credentials"],
+                                    ),
+                                    ft.Row(
+                                        [
+                                            ft.FilledButton(
+                                                "Auto-Import from Downloads",
+                                                icon=ft.Icons.DOWNLOAD_DONE,
+                                                style=ft.ButtonStyle(
+                                                    bgcolor=OK,
+                                                    color=ft.Colors.BLACK,
+                                                ),
+                                                on_click=on_auto_import,
+                                            ),
+                                            ft.Text(
+                                                "Looks for client_secret*.json in ~/Downloads",
+                                                size=12,
+                                                color=MUTED,
+                                            ),
+                                        ],
+                                        spacing=12,
+                                        vertical_alignment=ft.CrossAxisAlignment.CENTER,
+                                    ),
+                                    ft.Row(
+                                        [
+                                            path_field,
+                                            ft.Button("Import", on_click=on_manual_import),
+                                        ],
+                                        spacing=8,
+                                    ),
+                                    wizard_status,
+                                ],
+                                spacing=14,
+                                tight=True,
+                            ),
+                        ),
+                    ),
+                ],
+                spacing=0,
+                expand=True,
+            )
+        )
+        page.update()
+
+    if CREDENTIALS_PATH.exists():
+        mount_main_ui()
+    else:
+        mount_setup_wizard()
 
 
 if __name__ == "__main__":
