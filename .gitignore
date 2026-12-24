@@ -1,0 +1,21 @@
+# OAuth credentials, tokens, and personal audit reports
+credentials.json
+token.json
+client_secret*.json
+audit_report.json
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
