@@ -1,14 +1,26 @@
 # YouTube Playlist Manager
 
-A lightweight, **privacy-first desktop GUI (Flet) + local Web GUI + CLI toolkit** to clean up, audit, rename, and deduplicate your YouTube playlists using the **YouTube Data API v3**.
+A lightweight, **privacy-first Flet desktop app + CLI toolkit** to clean up, audit, rename, and deduplicate your YouTube playlists using the **YouTube Data API v3**.
 
-No Tkinter, no cloud backend, and zero data leaves your machine — runs natively as a **Flet desktop app** (`app.py`) or as a zero-dependency **local web GUI** (`gui.py`).
+No Tkinter, no web server, and no cloud backend — runs natively on **Linux** and **Windows** with your credentials stored locally next to the app.
+
+---
+
+## Download Binaries
+
+Grab the latest standalone executable from [GitHub Releases](https://github.com/Ekonop/youtube-playlist-manager/releases):
+
+- **Linux (x86_64):** `YouTubePlaylistManager-linux-x86_64`
+- **Windows (x86_64):** `YouTubePlaylistManager-windows-x86_64.exe`
+
+*(On Linux, run `chmod +x YouTubePlaylistManager-linux-x86_64` before launching.)*
 
 ---
 
 ## Features
 
-- **Native Desktop GUI (`app.py`, powered by Flet)** & **Local Web GUI (`gui.py`)**
+- **Native Desktop GUI (`app.py`, powered by Flet)**
+  - **First-Run OAuth Setup Wizard:** Opens when `credentials.json` is missing, with 1-click Google Cloud Console links and **Auto-Import from Downloads**.
   - **All Playlists:** Search, sort (title, video count, date), inline **Rename**, and single or bulk **Delete** with confirmation dialogs.
   - **Duplicates:** Group playlists by normalized title (`title.strip().lower()`), choose keep strategy (`Most videos`, `Oldest`, or `Newest`), uncheck any copy you want to preserve, and delete the rest.
   - **Dead Videos:** Scan every playlist for `[Deleted video]` and `[Private video]` placeholders and purge selected items.
@@ -19,7 +31,7 @@ No Tkinter, no cloud backend, and zero data leaves your machine — runs nativel
 
 ---
 
-## Quick Start
+## Run from Source
 
 ### 1. Clone & install
 
@@ -32,31 +44,21 @@ source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
 
-### 2. Get OAuth 2.0 `credentials.json`
+### 2. Launch the Desktop App
 
-1. Open [Google Cloud Console](https://console.cloud.google.com/) and create/select a project.
-2. Go to **APIs & Services → Library**, search **YouTube Data API v3**, and click **Enable**.
-3. Go to **Google Auth Platform / OAuth consent screen → Audience**:
-   - Choose **External** and complete the required app name and email fields.
-   - Under **Test users**, add your own Google account email.
-4. Go to **APIs & Services → Credentials → Create Credentials → OAuth client ID**:
-   - Select **Desktop app**, create it, and click **Download JSON**.
-5. Save the file as `credentials.json` in the project root (next to `gui.py`).
-
-### 3. Launch the GUI
-
-**Option A — Flet Desktop App (recommended):**
 ```bash
 python3 app.py
 ```
 
-**Option B — Local Web GUI (zero frontend dependencies):**
-```bash
-python3 gui.py
-```
-Your browser will open at `http://127.0.0.1:8765`. Options: `--port <port>`, `--no-open`, `--credentials <path>`, `--token <path>`, `--report <path>`.
+If `credentials.json` isn't present yet, the built-in **Setup Wizard** walks you through the 3 one-time Google Cloud Console steps and lets you auto-import the downloaded `client_secret_*.json` from `~/Downloads`.
 
-On first run, a Google OAuth tab lets you authorize your account and caches the token locally in `token.json` (`0600` permissions on POSIX).
+### Manual Google Cloud Console Setup (optional)
+
+1. Open [Google Cloud Console](https://console.cloud.google.com/) and create/select a project.
+2. Go to **APIs & Services → Library**, search **YouTube Data API v3**, and click **Enable**.
+3. Go to **Google Auth Platform / OAuth consent screen → Audience**, choose **External**, and add your Google account email under **Test users**.
+4. Go to **APIs & Services → Credentials → Create Credentials → OAuth client ID → Desktop app → Download JSON**.
+5. Save the file as `credentials.json` next to `app.py` (or the compiled binary).
 
 ---
 
@@ -94,8 +96,7 @@ python3 audit_playlists.py --purge-dead
 
 ## Privacy & Security
 
-- Runs strictly on localhost (`127.0.0.1`).
-- `credentials.json`, `token.json`, `client_secret*.json`, and `audit_report.json` are all listed in `.gitignore` and never uploaded.
+- `credentials.json`, `token.json`, `client_secret*.json`, and `audit_report.json` stay strictly local and are listed in `.gitignore`.
 - System/special playlist IDs (`LL`, `WL`, `HL`, `LM`) are skipped automatically.
 - Delete `credentials.json` and `token.json` anytime if you no longer need local access.
 

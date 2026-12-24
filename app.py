@@ -16,6 +16,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import sys
 import threading
 import webbrowser
 
@@ -25,7 +26,11 @@ from googleapiclient.errors import HttpError
 import audit_playlists as ap
 import cleanup_playlists as cp
 
-BASE_DIR = Path(__file__).resolve().parent
+BASE_DIR = (
+    Path(sys.executable).resolve().parent
+    if getattr(sys, "frozen", False)
+    else Path(__file__).resolve().parent
+)
 CREDENTIALS_PATH = BASE_DIR / "credentials.json"
 TOKEN_PATH = BASE_DIR / "token.json"
 REPORT_PATH = BASE_DIR / "audit_report.json"
